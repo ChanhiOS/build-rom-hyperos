@@ -1,0 +1,42 @@
+name: Telegram HyperOS Builder
+on:
+  workflow_dispatch:
+    inputs:
+      rom_url:
+        description: 'Link Rom China (ZIP)'
+        required: true
+      port_url:
+        description: 'Link Rom Nền Tiếng Việt (ZIP)'
+        required: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Tối ưu hóa bộ nhớ máy ảo
+      uses: easimon/maximize-build-space@main
+      with:
+        root-reserve-mb: 2048
+        swap-size-mb: 4096
+        remove-dotnet: 'true'
+        remove-android: 'true'
+
+    - name: Cài đặt môi trường Linux và Tool đóng gói
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y python3 python3-pip aria2 brotli p7zip-full
+        pip3 install --upgrade pip
+        git clone https://github.com/johnwandarto/AIO-Rom-Porter tool-port
+
+    - name: Tiến hành Bung và Đóng gói Rom Tiếng Việt
+      run: |
+        cd tool-port
+        python3 port.py "${{ github.event.inputs.rom_url }}" "${{ github.event.inputs.port_url }}"
+
+    - name: Gửi file Rom thành phẩm về Telegram
+      run: |
+        cat <<EOF > msg.sh
+        curl -F document=@"tool-port/output/*.zip" "https://api.telegram.org/bot${{ secrets.TG_TOKEN }}/sendDocument?chat_id=${{ secrets.TG_CHAT_ID }}"
+        EOF
+        bash msg.sh
+        
